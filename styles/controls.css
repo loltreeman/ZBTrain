@@ -1,0 +1,202 @@
+/* ── Keyboard controls page (controls.html). Builds on learn.css ────────── */
+
+.learn.controls {
+    max-width: 960px;
+    padding-bottom: var(--sp-7);
+}
+
+.controls .deck-card {
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+}
+
+.controls .section-title {
+    font-size: var(--fs-lg);
+    font-weight: 600;
+}
+
+/* Note about custom keybinds */
+
+.keybind-note {
+    margin-bottom: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--r-md);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+}
+
+.keybind-note.is-custom {
+    background: var(--good-soft);
+    color: var(--good);
+}
+
+.keybind-note strong {
+    font-weight: 600;
+}
+
+/* Live keyboard */
+
+.live-keyboard-container {
+    overflow-x: auto;
+    padding: var(--sp-3);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+}
+
+.live-keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 680px;
+    max-width: 860px;
+    margin: 0 auto;
+    user-select: none;
+}
+
+.kb-row-keys {
+    display: flex;
+    gap: 5px;
+    width: 100%;
+}
+
+.key-cap {
+    --cap: var(--surface);
+    --cap-edge: var(--line-strong);
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 48px;
+    padding: 2px;
+    box-sizing: border-box;
+    border-radius: var(--r-sm);
+    background: var(--cap);
+    box-shadow: inset 0 -2px 0 var(--cap-edge);
+    transition: transform var(--dur) var(--ease), filter var(--dur) var(--ease);
+}
+
+.key-cap .move-label {
+    display: flex;
+    align-items: center;
+    height: 16px;
+    color: var(--text);
+    font: 600 13px/1.1 var(--font-mono);
+}
+
+.key-cap .char-label {
+    color: var(--text-3);
+    font: 500 10px/1.1 var(--font-mono);
+}
+
+.key-backspace { flex: 2; }
+.key-tab { flex: 1.5; }
+.key-backslash { flex: 1.5; }
+.key-caps { flex: 1.75; }
+.key-enter { flex: 2.25; }
+.key-shift-l { flex: 2.25; }
+.key-shift-r { flex: 2.75; }
+.key-ctrl,
+.key-meta,
+.key-alt { flex: 1.25; }
+.key-space { flex: 6.5; }
+
+/* Face colours are data (the sticker colour of each face), tinted so they
+   sit on the surface in both themes */
+.key-cap.move-F { --face: #2a9d4b; }
+.key-cap.move-R { --face: #d33b32; }
+.key-cap.move-L { --face: #e8812a; }
+.key-cap.move-B { --face: #3767d0; }
+.key-cap.move-D { --face: #d6b300; }
+.key-cap.move-U { --face: #8e8e96; }
+
+.key-cap[class*="move-"]:not(.move-wide):not(.move-slice):not(.move-rotation) {
+    --cap: color-mix(in srgb, var(--face) 18%, var(--surface));
+    --cap-edge: color-mix(in srgb, var(--face) 55%, transparent);
+}
+
+.key-cap.move-slice {
+    --cap: var(--accent-soft);
+    --cap-edge: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.key-cap.move-wide,
+.key-cap.move-rotation {
+    --cap: var(--surface);
+    --cap-edge: var(--line-strong);
+}
+
+.key-cap.pressed {
+    transform: translateY(2px);
+    box-shadow: none;
+    filter: brightness(0.92);
+}
+
+.legend {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+}
+
+/* Move tables */
+
+.keys-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--sp-4);
+}
+
+.keys-grid .deck-card {
+    margin-bottom: 0;
+}
+
+.key-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.key-table th {
+    padding: 6px 8px;
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    text-align: left;
+}
+
+.key-table td {
+    padding: 6px 8px;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-sm);
+    vertical-align: middle;
+}
+
+.key-table .key {
+    display: inline-block;
+    min-width: 22px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    box-shadow: inset 0 -1px 0 var(--line-strong);
+    color: var(--text);
+    font: 500 12px var(--font-mono);
+    text-align: center;
+}
+
+.key-table .key.is-unbound {
+    color: var(--text-3);
+    font-style: italic;
+}
+
+.key-table .move {
+    color: var(--accent-text);
+    font: 600 var(--fs-sm) var(--font-mono);
+}
+
+@media (max-width: 640px) {
+    .keys-grid {
+        grid-template-columns: 1fr;
+    }
+}

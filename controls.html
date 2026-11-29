@@ -1,354 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Keyboard controls | ZBTrain</title>
-    <link rel="icon" type="image/png" href="images/logo.png" sizes="32x32">
-    <link rel="stylesheet" href="styles/style.css">
-    <style>
-        .keys-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-            gap: 2rem;
-            margin-top: 2rem;
-        }
-
-        .key-card {
-            background: var(--card-bg);
-            padding: 2rem;
-            border-radius: var(--radius);
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow);
-        }
-
-        .key-card h2 {
-            font-weight: 800;
-            font-size: 1.3rem;
-            margin: 0 0 1rem 0;
-            color: var(--accent-initial);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .key-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .key-table th {
-            text-align: left;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            padding: 6px 10px;
-            border-bottom: 2px solid var(--border);
-        }
-
-        .key-table td {
-            padding: 7px 10px;
-            font-size: 0.95rem;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
-        }
-
-        .key-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        .key {
-            display: inline-block;
-            background: #1e293b;
-            color: #f8fafc;
-            font-family: "JetBrains Mono", monospace;
-            font-weight: 800;
-            font-size: 0.85rem;
-            padding: 3px 9px;
-            border-radius: 6px;
-            border-bottom: 3px solid #0f172a;
-            min-width: 28px;
-            text-align: center;
-            letter-spacing: 0;
-        }
-
-        .move {
-            font-family: "JetBrains Mono", monospace;
-            font-weight: 700;
-            color: var(--accent-initial);
-            font-size: 1rem;
-        }
-
-        .keyboard-section {
-            background: var(--card-bg);
-            padding: 2rem;
-            border-radius: var(--radius);
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow);
-            margin-bottom: 2rem;
-        }
-
-        .keyboard-section h3 {
-            font-size: 1.4rem;
-            margin-bottom: 1rem;
-        }
-
-        .keyboard-section img {
-            width: 100%;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-        }
-
-        .credit-note {
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            margin-top: 0.75rem;
-            font-style: italic;
-        }
-
-        .slice-card {
-            border-top: 6px solid var(--accent-final);
-        }
-
-        .slice-card h2 {
-            color: var(--accent-final);
-        }
-
-        .face-card {
-            border-top: 6px solid var(--accent-initial);
-        }
-
-        .rotation-card {
-            border-top: 6px solid #10b981;
-        }
-
-        .rotation-card h2 {
-            color: #10b981;
-        }
-
-        .wide-card {
-            border-top: 6px solid #f59e0b;
-        }
-
-        .wide-card h2 {
-            color: #f59e0b;
-        }
-
-        .back-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-family: "JetBrains Mono", monospace;
-            font-weight: 800;
-            font-size: 0.9rem;
-            color: var(--accent-initial);
-            text-decoration: none;
-            margin-bottom: 2rem;
-            padding: 8px 16px;
-            background: #eff6ff;
-            border: 1px solid #dbeafe;
-            border-radius: 10px;
-            transition: background 0.2s;
-        }
-
-        .back-link:hover {
-            background: #dbeafe;
-        }
-
-        .live-keyboard-container {
-            background: #1e293b;
-            border: 2px solid var(--border, #334155);
-            border-radius: 16px;
-            padding: 16px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
-            overflow-x: auto;
-            margin-bottom: 1rem;
-        }
-
-        .live-keyboard {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 680px;
-            max-width: 860px;
-            margin: 0 auto;
-            user-select: none;
-        }
-
-        .kb-row-keys {
-            display: flex;
-            gap: 5px;
-            width: 100%;
-        }
-
-        .key-cap {
-            flex: 1;
-            min-width: 0;
-            height: 52px;
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-bottom: 4px solid #94a3b8;
-            border-radius: 6px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 2px;
-            box-sizing: border-box;
-            transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
-            position: relative;
-        }
-
-        .key-cap .move-label {
-            font-family: "JetBrains Mono", monospace;
-            font-weight: 900;
-            font-size: 13px;
-            line-height: 1.1;
-            color: #0f172a;
-            height: 16px;
-            display: flex;
-            align-items: center;
-        }
-
-        .key-cap .char-label {
-            font-family: "JetBrains Mono", monospace;
-            font-size: 11px;
-            font-weight: 700;
-            color: #64748b;
-            line-height: 1.1;
-        }
-
-        .key-backspace {
-            flex: 2;
-        }
-
-        .key-tab {
-            flex: 1.5;
-        }
-
-        .key-backslash {
-            flex: 1.5;
-        }
-
-        .key-caps {
-            flex: 1.75;
-        }
-
-        .key-enter {
-            flex: 2.25;
-        }
-
-        .key-shift-l {
-            flex: 2.25;
-        }
-
-        .key-shift-r {
-            flex: 2.75;
-        }
-
-        .key-ctrl {
-            flex: 1.25;
-        }
-
-        .key-meta {
-            flex: 1.25;
-        }
-
-        .key-alt {
-            flex: 1.25;
-        }
-
-        .key-space {
-            flex: 6.5;
-        }
-
-        .key-cap.move-F {
-            background: #bbf7d0;
-            border-color: #86efac;
-            border-bottom-color: #4ade80;
-        }
-
-        /* Green */
-        .key-cap.move-R {
-            background: #fecaca;
-            border-color: #fca5a5;
-            border-bottom-color: #f87171;
-        }
-
-        /* Red */
-        .key-cap.move-L {
-            background: #fed7aa;
-            border-color: #fdba74;
-            border-bottom-color: #fb923c;
-        }
-
-        /* Orange */
-        .key-cap.move-B {
-            background: #bfdbfe;
-            border-color: #93c5fd;
-            border-bottom-color: #60a5fa;
-        }
-
-        /* Blue */
-        .key-cap.move-D {
-            background: #fef08a;
-            border-color: #fde047;
-            border-bottom-color: #facc15;
-        }
-
-        /* Yellow */
-        .key-cap.move-U {
-            background: #e9d5ff;
-            border-color: #d8b4fe;
-            border-bottom-color: #c084fc;
-        }
-
-        /* Purple */
-
-        .key-cap.move-wide {
-            background: #ffffff;
-            border-color: #cbd5e1;
-            border-bottom-color: #94a3b8;
-        }
-
-        .key-cap.move-slice {
-            background: #e0f2fe;
-            border-color: #bae6fd;
-            border-bottom-color: #38bdf8;
-        }
-
-        .key-cap.move-rotation {
-            background: #ffffff;
-            border-color: #cbd5e1;
-            border-bottom-color: #94a3b8;
-        }
-
-        .key-cap.pressed {
-            transform: translateY(3px);
-            border-bottom-width: 1px !important;
-            filter: brightness(0.88);
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keyboard controls | ZBTrain</title>
   <meta name="description" content="The keys for each move on ZBTrain's virtual cube: face turns, slices, wide moves and rotations.">
+
+  <link rel="icon" type="image/png" href="images/logo.png" sizes="72x72">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/homepage.css">
+  <link rel="stylesheet" href="styles/learn.css">
+  <link rel="stylesheet" href="styles/controls.css">
   <link rel="canonical" href="https://zbtrain.vercel.app/controls.html">
 </head>
-
 <body>
-    <main class="container">
-        <header class="main-header">
-            <h1><b>Keyboard Controls</b></h1>
-            <p>Reference for all <strong>Virtual Cube</strong> keyboard shortcuts.</p>
-        </header>
 
-        <a href="trainer.html" class="back-link">← Back to Trainer</a>
+  <header class="site-header">
+    <div class="brand-container">
+      <a href="./" class="brand-link" title="ZBTrain home"><img src="images/logo-64.png" alt="" class="logoimg" width="32" height="32"><span class="brand-text">ZBTrain</span></a>
+      <nav class="set-switch" aria-label="Algorithm set">
+        <a href="learn.html">Learn</a>
+        <a href="zbll.html">ZBLL</a>
+        <a href="zbls.html">ZBLS</a>
+        <a href="trainer.html?lsll">LSLL</a>
+        <a href="bh.html">BH</a>
+        <a href="sheets.html">Sheets</a>
+        <a href="guide/">Guide</a>
+      </nav>
+    </div>
+    <button type="button" id="darkModeToggle" class="btn btn-ghost btn-icon dark-mode-toggle" onclick="toggleDarkMode()" aria-label="Toggle dark mode"></button>
+  </header>
 
-        <div id="keybind-note"
-            style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px 18px; margin-bottom:1.5rem; font-size:14px; color:#1d4ed8;">
-            Your personal keybind remappings (if any) are configured from the
-            <strong>⌨ Keybind Settings</strong> button in the trainer sidebar.
-        </div>
-        <section class="keyboard-section">
-            <h3>Interactive Keyboard Layout</h3>
+  <main class="learn controls">
+    <div class="learn-intro">
+      <h1>Keyboard controls</h1>
+      <p>The keys for each move on the virtual cube. They're csTimer's keys by default; you can change them from <strong>Keybind settings</strong> in the trainer. <a href="trainer.html">Back to the trainer</a></p>
+    </div>
+
+    <div id="keybind-note" class="keybind-note"></div>
+
+    <section class="deck-card" aria-labelledby="kbTitle">
+      <h2 class="section-title" id="kbTitle">Your keyboard</h2>
             <div class="live-keyboard-container">
                 <div class="live-keyboard" id="live-keyboard">
 
@@ -488,13 +181,14 @@
                     </div>
                 </div>
             </div>
-        </section>
+      <p class="legend">Press a key to see it light up. Face moves are coloured by face; slices are blue.</p>
+    </section>
 
 
         <div class="keys-grid">
 
-            <div class="key-card face-card">
-                <h2>Face Moves</h2>
+            <section class="deck-card">
+                <h2 class="section-title">Face moves</h2>
                 <table class="key-table">
                     <thead>
                         <tr>
@@ -543,10 +237,10 @@
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </section>
 
-            <div class="key-card wide-card">
-                <h2>Wide Moves</h2>
+            <section class="deck-card">
+                <h2 class="section-title">Wide moves</h2>
                 <table class="key-table">
                     <thead>
                         <tr>
@@ -595,10 +289,10 @@
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </section>
 
-            <div class="key-card slice-card">
-                <h2>Slice Moves</h2>
+            <section class="deck-card">
+                <h2 class="section-title">Slice moves</h2>
                 <table class="key-table">
                     <thead>
                         <tr>
@@ -629,10 +323,10 @@
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </section>
 
-            <div class="key-card rotation-card">
-                <h2>Cube Rotations</h2>
+            <section class="deck-card">
+                <h2 class="section-title">Cube rotations</h2>
                 <table class="key-table">
                     <thead>
                         <tr>
@@ -663,7 +357,7 @@
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </section>
 
         </div>
     </main>
@@ -770,7 +464,7 @@
                     var method = td.getAttribute("data-method");
                     var keys = inv[method] || [];
                     if (keys.length === 0) {
-                        td.innerHTML = '<span class="key" style="opacity:0.6; font-style:italic;">unbound</span>';
+                        td.innerHTML = '<span class="key is-unbound">unbound</span>';
                     } else {
                         td.innerHTML = keys.map(function (k) {
                             return '<span class="key">' + keyLabel(k) + '</span>';
@@ -804,17 +498,10 @@
                 var hasCustom = !!localStorage.getItem("cubeKeybinds");
                 var noteEl = document.getElementById("keybind-note");
                 if (noteEl) {
-                    if (hasCustom) {
-                        noteEl.innerHTML = '<strong>⌨ Custom Keybinds Active.</strong> The keyboard and table below reflect your current saved keybind settings. Rebind anytime from <strong>Keybind Settings</strong> in the trainer.';
-                        noteEl.style.background = '#f0fdf4';
-                        noteEl.style.borderColor = '#bbf7d0';
-                        noteEl.style.color = '#15803d';
-                    } else {
-                        noteEl.innerHTML = '<strong> Default keyboard layout shown.</strong> Customize your keybinds anytime using the <strong>⌨ Keybind Settings</strong> button in the trainer sidebar.';
-                        noteEl.style.background = '#eff6ff';
-                        noteEl.style.borderColor = '#bfdbfe';
-                        noteEl.style.color = '#1d4ed8';
-                    }
+                    noteEl.classList.toggle("is-custom", hasCustom);
+                    noteEl.innerHTML = hasCustom
+                        ? '<strong>Your own keybinds are on.</strong> The keyboard and tables show your saved keys.'
+                        : '<strong>Default keys shown.</strong> Change them from Keybind settings in the trainer.';
                 }
             }
 
@@ -858,6 +545,7 @@
             }
         })();
     </script>
+    <script src="scripts/darkmode.js"></script>
 </body>
 
 </html>
