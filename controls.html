@@ -40,7 +40,8 @@
 
     <div id="keybind-note" class="keybind-note"></div>
 
-    <section class="deck-card" aria-labelledby="kbTitle">
+    <div class="kb-practice">
+    <section class="deck-card kb-card" aria-labelledby="kbTitle">
       <h2 class="section-title" id="kbTitle">Your keyboard</h2>
             <div class="live-keyboard-container">
                 <div class="live-keyboard" id="live-keyboard">
@@ -183,6 +184,19 @@
             </div>
       <p class="legend">Press a key to see it light up. Face moves are coloured by face; slices are blue.</p>
     </section>
+
+    <section class="deck-card practice-card" aria-labelledby="practiceTitle">
+      <h2 class="section-title" id="practiceTitle">Try your keys</h2>
+      <div id="virtualCubeContainer">
+        <canvas id="canvas" width="320" height="280"></canvas>
+      </div>
+      <p class="practice-last" aria-live="polite"><span id="practiceLast">Type a move</span> <span class="practice-count" id="practiceCount"></span></p>
+      <div class="practice-actions">
+        <button type="button" class="btn btn-secondary" id="practiceScramble">Scramble</button>
+        <button type="button" class="btn btn-secondary" id="practiceReset">Reset</button>
+      </div>
+    </section>
+    </div>
 
 
         <div class="keys-grid">
@@ -543,6 +557,77 @@
             } else {
                 updateControlsTable();
             }
+        })();
+    </script>
+    <script src="scripts/cube.js"></script>
+    <script src="scripts/cube3x3.js"></script>
+    <script src="scripts/cubeViews.js"></script>
+    <script src="scripts/virtualCubeEmbed.js"></script>
+    <script>
+        // Practice cube: turns with the same keybinds as the trainer
+        (function () {
+            if (!window.virtualCube) return;
+            var last = document.getElementById("practiceLast");
+            var count = document.getElementById("practiceCount");
+            var NAMES = {
+                rotate_f: "F", rotate_fp: "F'", rotate_r: "R", rotate_rp: "R'",
+                rotate_u: "U", rotate_up: "U'", rotate_b: "B", rotate_bp: "B'",
+                rotate_l: "L", rotate_lp: "L'", rotate_d: "D", rotate_dp: "D'",
+                rotate_R: "r", rotate_Rp: "r'", rotate_L: "l", rotate_Lp: "l'",
+                rotate_U: "u", rotate_Up: "u'", rotate_D: "d", rotate_Dp: "d'",
+                rotate_F: "f", rotate_Fp: "f'", rotate_B: "b", rotate_Bp: "b'",
+                rotate_m: "M", rotate_mp: "M'", rotate_e: "E", rotate_ep: "E'",
+                rotate_s: "S", rotate_sp: "S'",
+                rotate_xp: "x", rotate_x: "x'", rotate_yp: "y", rotate_y: "y'",
+                rotate_zp: "z", rotate_z: "z'"
+            };
+            var moves = 0;
+
+            function show(text) {
+                last.textContent = text;
+                count.textContent = moves ? moves + (moves === 1 ? " move" : " moves") : "";
+            }
+
+            function reset() {
+                virtualCube.reset();
+                virtualCube.enableMoves();
+                moves = 0;
+                show("Type a move");
+                setTimeout(function () { virtualCube.resize(); }, 20);
+            }
+
+            function scramble() {
+                var faces = ["R", "L", "U", "D", "F", "B"], suf = ["", "'", "2"];
+                var out = [], prev = -1;
+                while (out.length < 20) {
+                    var f = Math.floor(Math.random() * 6);
+                    if (f === prev || (prev >= 0 && (f >> 1) === (prev >> 1) && f < prev)) continue;
+                    out.push(faces[f] + suf[Math.floor(Math.random() * 3)]);
+                    prev = f;
+                }
+                virtualCube.reset();
+                virtualCube.applyScramble(out.join(" "));
+                virtualCube.enableMoves();
+                moves = 0;
+                show("Scrambled");
+                setTimeout(function () { virtualCube.resize(); }, 20);
+            }
+
+            // Runs after the cube's own handler, so the move has already been made
+            document.addEventListener("keydown", function (e) {
+                if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+                var k = e.key;
+                if (!k) return;
+                if (k.length === 1) k = k.toLowerCase();
+                var method = virtualCube.getKeybinds()[k];
+                if (!method) return;
+                moves++;
+                show(NAMES[method] || method);
+            });
+
+            document.getElementById("practiceReset").addEventListener("click", function () { this.blur(); reset(); });
+            document.getElementById("practiceScramble").addEventListener("click", function () { this.blur(); scramble(); });
+            reset();
         })();
     </script>
     <script src="scripts/darkmode.js"></script>

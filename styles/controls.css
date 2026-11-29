@@ -1,7 +1,7 @@
 /* ── Keyboard controls page (controls.html). Builds on learn.css ────────── */
 
 .learn.controls {
-    max-width: 960px;
+    max-width: 1240px;
     padding-bottom: var(--sp-7);
 }
 
@@ -139,6 +139,65 @@
 .legend {
     color: var(--text-3);
     font-size: var(--fs-xs);
+}
+
+/* Keyboard + practice cube side by side */
+
+.kb-practice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--sp-4);
+    align-items: stretch;
+    margin-bottom: var(--sp-4);
+}
+
+.kb-practice .deck-card {
+    margin-bottom: 0;
+}
+
+.practice-card {
+    align-items: stretch;
+}
+
+.practice-card #virtualCubeContainer {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 220px;
+    overflow: hidden;
+}
+
+.practice-last {
+    color: var(--text);
+    font: 600 var(--fs-lg) var(--font-mono);
+    text-align: center;
+}
+
+.practice-count {
+    margin-left: var(--sp-2);
+    color: var(--text-3);
+    font: 500 var(--fs-xs) var(--font-sans);
+}
+
+.practice-actions {
+    display: flex;
+    gap: var(--sp-2);
+}
+
+.practice-actions .btn {
+    flex: 1;
+}
+
+@media (max-width: 1100px) {
+    .kb-practice {
+        grid-template-columns: 1fr;
+    }
+
+    .practice-card #virtualCubeContainer {
+        height: 260px;
+    }
 }
 
 /* Move tables */
