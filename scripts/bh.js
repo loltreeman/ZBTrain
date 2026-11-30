@@ -57,6 +57,8 @@
     var defaults = {
         mode: "name", view: "3d", twist: false, set: "T", sub: "2GLL", answers: "pictures",
         angle: "picture", cube: false, hideCube: true, flash: 0,
+        // Your standard angle per set: U turns from the default ({ T: 1, … })
+        stdTurn: {},
         // Case mode: "bh" BH stickers, or "whole" the case as you hold it (top, front, right)
         caseView: "bh",
         // By pattern
@@ -190,11 +192,23 @@
         H: "front corners' yellow facing left and right", Pi: "front corners' yellow facing left and right",
     };
 
-    // U turns (0–3) from the case picture to your standard angle(s)
+    // U turns (0–3) from the case picture to the default standard angle(s)
     function standardAngles(set, st) {
         var rule = STANDARD[set], out = [];
         for (var k = 0; k < 4; k++) if (rule && rule(turned(st, k))) out.push(k);
         return out.length ? out : [0];
+    }
+
+    // Your own standard angle for a set: the default turned by 0–3 U turns
+    // (settings.stdTurn, set in Settings → "Your standard angle")
+    function stdTurn(set) { return ((settings.stdTurn || {})[set] || 0) % 4; }
+    function stdOf(c) {
+        var k = stdTurn(c.set);
+        return k ? c.standard.map(function (s) { return (s + k) % 4; }) : c.standard;
+    }
+    function standardText(set) {
+        var k = stdTurn(set);
+        return k ? "The default turned by " + AUF[k] + " (default: " + STANDARD_TEXT[set] + ")" : STANDARD_TEXT[set];
     }
 
     function draw(st, show) {
@@ -395,17 +409,17 @@
     // "std2", "std3" (your standard angle after a U, U2 or U') or "any"
     var STD_TURN = { std1: 1, std2: 2, std3: 3 };
     function anglesFor(c, which) {
-        if (which === "standard") return c.standard;
+        if (which === "standard") return stdOf(c);
         if (STD_TURN[which]) {
             var out = [];
-            c.standard.forEach(function (s) {
+            stdOf(c).forEach(function (s) {
                 var t = (s + STD_TURN[which]) % 4;
                 if (out.indexOf(t) < 0) out.push(t);
             });
             return out;
         }
         if (which === "other") {
-            var other = [0, 1, 2, 3].filter(function (t) { return c.standard.indexOf(t) < 0; });
+            var other = [0, 1, 2, 3].filter(function (t) { return stdOf(c).indexOf(t) < 0; });
             return other.length ? other : [0, 1, 2, 3];
         }
         if (which === "any" || which === "all") return [0, 1, 2, 3];
@@ -415,9 +429,9 @@
     function angleText(c, turns) {
         // From your standard angle, when the question is asked that way
         if (STD_TURN[settings.angle]) return AUF[STD_TURN[settings.angle]] + " from your standard angle";
-        if (c.standard.indexOf(turns) >= 0 && settings.angle !== "picture") return "your standard angle";
-        if (c.standard.length) {
-            var k = (turns - c.standard[0] + 4) % 4;
+        if (stdOf(c).indexOf(turns) >= 0 && settings.angle !== "picture") return "your standard angle";
+        if (stdOf(c).length) {
+            var k = (turns - stdOf(c)[0] + 4) % 4;
             return AUF[k] + " from your standard angle";
         }
         if (!turns) return "the case picture's angle";
@@ -431,7 +445,7 @@
         tabs: document.querySelectorAll("[data-mode]"),
         stats: $("bhStats"), subsetRow: $("bhSubsetRow"), set: $("bhSet"), sub: $("bhSub"),
         angleField: $("bhAngleField"), angle: $("bhAngle"),
-        caseViewField: $("bhCaseViewField"), caseView: $("bhCaseView"),
+        caseViewField: $("bhCaseViewField"), caseView: $("bhCaseView"), stdGrid: $("bhStdGrid"),
         prompt: $("bhPrompt"), picture: $("bhPicture"), story: $("bhStory"), feedback: $("bhFeedback"),
         typeForm: $("bhTypeForm"), typed: $("bhTyped"), answers: $("bhAnswers"),
         next: $("bhNext"), resetStats: $("bhResetStats"),
@@ -603,8 +617,8 @@
         els.answers.innerHTML = cases.map(function (c, i) {
             var pic = "";
             // Each case the way you know it: top, front and right at your standard angle
-            if (cubes) pic = '<span class="bh-answer-pic bh-answer-cube" aria-hidden="true">' + GF.draw3D(turned(c.stickers, c.standard[0]), GF.SHOW.twisty) + "</span>";
-            else if (pics && std) pic = '<span class="bh-answer-pic bh-answer-full" aria-hidden="true">' + GF.draw2D(turned(c.stickers, c.standard[0]), null) + "</span>";
+            if (cubes) pic = '<span class="bh-answer-pic bh-answer-cube" aria-hidden="true">' + GF.draw3D(turned(c.stickers, stdOf(c)[0]), GF.SHOW.twisty) + "</span>";
+            else if (pics && std) pic = '<span class="bh-answer-pic bh-answer-full" aria-hidden="true">' + GF.draw2D(turned(c.stickers, stdOf(c)[0]), null) + "</span>";
             else if (pics) pic = '<img class="bh-answer-img" src="svg/top/' + encodeURIComponent(c.key) + '.svg" alt="">';
             return '<button type="button" class="bh-answer" data-answer="' + c.name + '" aria-label="' + esc(c.key) + '">' + keyHint(i) + pic +
                 '<span class="bh-answer-name"' + (pics ? " data-reveal" : "") + ">" + esc(c.name) + "</span></button>";
@@ -773,7 +787,7 @@
         els.revealBox.innerHTML = '<div class="bh-reveal-pic" aria-hidden="true">' + GF.draw2D(q.st, null) + "</div>" +
             '<div class="bh-reveal-text"><p class="bh-reveal-case">' + esc(c.key) + "</p>" +
             "<p>Front-right pattern: <b>" + esc(patternText(c.bh[q.turns])) + "</b></p>" +
-            "<p>Angle: " + esc(angleText(c, q.turns)) + (c.standard.indexOf(q.turns) >= 0 ? " (your standard angle)" : "") + "</p>" +
+            "<p>Angle: " + esc(angleText(c, q.turns)) + (stdOf(c).indexOf(q.turns) >= 0 ? " (your standard angle)" : "") + "</p>" +
             (mainAlg(c) ? '<p>Alg: <code>' + esc(algFor(c, q.setup)) + "</code></p>" : "") + "</div>";
         els.revealBox.hidden = false;
         els.reveal.hidden = true;
@@ -869,7 +883,35 @@
         els.sub.innerHTML = subs.map(function (s) { return '<option value="' + s + '">' + subName(settings.set, s) + "</option>"; }).join("");
         if (subs.indexOf(settings.sub) < 0) settings.sub = subs[0];
         els.sub.value = settings.sub;
-        els.angle.title = "Standard angle for " + settings.set + ": " + STANDARD_TEXT[settings.set];
+        els.angle.title = "Your standard angle for " + settings.set + ": " + standardText(settings.set);
+    }
+
+    // Settings → Your standard angle: one row per set, with a case of the
+    // set drawn at the angle you pick
+    function renderStdGrid() {
+        var sets = Object.keys(zbllAlgs);
+        els.stdGrid.innerHTML = sets.map(function (set) {
+            var k = stdTurn(set);
+            return '<div class="bh-std-item">' +
+                '<span class="bh-answer-pic bh-answer-cube" data-std-pic="' + set + '" aria-hidden="true"></span>' +
+                '<label class="field"><span>' + set + "</span>" +
+                '<select class="input" data-std-set="' + set + '">' +
+                AUF.map(function (a, i) {
+                    return '<option value="' + i + '"' + (i === k ? " selected" : "") + ">" + (i ? a + " from the default" : "Default") + "</option>";
+                }).join("") + "</select></label>" +
+                '<p class="setting-hint">' + esc(standardText(set)) + "</p></div>";
+        }).join("");
+        sets.forEach(drawStdPreview);
+    }
+
+    function drawStdPreview(set) {
+        var sub = subsetsOf(set)[0];
+        loadSubset(set, sub).then(function (cases) {
+            var box = els.stdGrid.querySelector('[data-std-pic="' + set + '"]');
+            if (!box || !cases.length) return;
+            var c = cases[0];
+            box.innerHTML = GF.draw3D(turned(c.stickers, stdOf(c)[0]), GF.SHOW.twisty);
+        });
     }
 
     function renderRename() {
@@ -1006,6 +1048,23 @@
         saveSettings();
         q = null;
         next();
+    });
+    els.stdGrid.addEventListener("change", function (e) {
+        var sel = e.target.closest("[data-std-set]");
+        if (!sel) return;
+        var set = sel.dataset.stdSet;
+        settings.stdTurn = settings.stdTurn || {};
+        var k = parseInt(sel.value, 10) || 0;
+        if (k) settings.stdTurn[set] = k; else delete settings.stdTurn[set];
+        saveSettings();
+        var hint = sel.closest(".bh-std-item").querySelector(".setting-hint");
+        if (hint) hint.textContent = standardText(set);
+        drawStdPreview(set);
+        fillSubs();
+        // Questions and answers follow the new angle
+        q = null;
+        if (settings.mode === "pattern") refreshPool().then(function () { next(); });
+        else if (settings.mode === "case") next();
     });
     els.caseView.addEventListener("change", function () {
         settings.caseView = els.caseView.value;
@@ -1148,6 +1207,7 @@
     fillSets();
     renderPatternSets();
     renderRename();
+    renderStdGrid();
     applyMode();
 
     // For checking from the console

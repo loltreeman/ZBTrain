@@ -531,6 +531,43 @@
     height: 88px;
 }
 
+/* Your standard angle */
+
+.bh-std-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.bh-std-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 10px;
+    border-radius: var(--r-md, 10px);
+    background: var(--surface-2);
+}
+
+.bh-std-item .bh-answer-cube {
+    grid-row: span 2;
+    width: 64px;
+    height: 64px;
+}
+
+.bh-std-item .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+}
+
+.bh-std-item .setting-hint {
+    margin: 0;
+    font-size: 12px;
+}
+
 /* Renaming */
 
 .bh-rename summary {
