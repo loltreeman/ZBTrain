@@ -138,6 +138,26 @@
                                 <p class="field-hint">Each case puts the last pair in one of the ticked slots, at random. Applies from the next case.</p>
                             </section>
 
+                            <!-- ZBLL only: which angles cases come at, and two-sided recognition -->
+                            <section class="settings-section" id="zbllAngleSection" hidden>
+                                <h3 class="section-label">ZBLL angles</h3>
+                                <div class="slot-picks" id="zbllAnglePicks" role="group" aria-label="Pre-AUFs to train">
+                                    <label title="The case comes at the angle of its picture"><input type="checkbox" value="0"> No AUF</label>
+                                    <label title="You need a U to get to the picture's angle"><input type="checkbox" value="1"> U</label>
+                                    <label title="You need a U2 to get to the picture's angle"><input type="checkbox" value="2"> U2</label>
+                                    <label title="You need a U' to get to the picture's angle"><input type="checkbox" value="3"> U'</label>
+                                </div>
+                                <p class="field-hint">The pre-AUF from the case to the angle of its picture (the angle you picked for the set on the ZBLL page). Tick all four to train every angle of every case. Applies from the next case.</p>
+                                <div class="field-row" title="Two sides: the case as you see it from the front-right corner, with the back and left of the last layer hidden until your first turn. Needs the virtual cube.">
+                                    <label for="zbllSidesSelect">Show</label>
+                                    <select id="zbllSidesSelect" class="input">
+                                        <option value="all">Whole cube</option>
+                                        <option value="two">Two sides (front and right)</option>
+                                    </select>
+                                </div>
+                                <p class="field-hint">Two sides: you see the case the way you hold it, the top plus the front and right sides, and the back and left of the last layer stay hidden until your first turn. The Classic 3D view only shows those sides anyway; in views that show every side (Top, Net, qCube) the back and left are greyed out. Needs the virtual cube.</p>
+                            </section>
+
                             <section class="settings-section" id="smartCubeSection">
                                 <h3 class="section-label">Smart cube</h3>
                                 <div class="smart-status">
@@ -378,6 +398,7 @@
     <script src="scripts/cube3x3.js"></script>
     <script src="scripts/cubeViews.js"></script>
     <script src="scripts/algAuf.js"></script>
+    <script src="scripts/casePicture.js"></script>
     <script src="scripts/algPlayer.js"></script>
     <script src="scripts/caseInfo.js"></script>
     <script src="scripts/algDetect.js"></script>
