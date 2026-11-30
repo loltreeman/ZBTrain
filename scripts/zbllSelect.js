@@ -491,6 +491,8 @@ function loadCases(isRecap) {
     }
 
     // Save to sessionStorage for trainer page to consume
+    // A new session: the trainer won't offer to continue the last one
+    localStorage.removeItem("trainerSession");
     sessionStorage.setItem("selectedCases", JSON.stringify(selected));
     sessionStorage.setItem("recapMode", JSON.stringify(!!isRecap));
     // The angle picked for each set ("Other angles"), so the trainer's case image matches
@@ -570,6 +572,8 @@ function loadCases(isRecap) {
         return;
     }
 
+    // A new session: the trainer won't offer to continue the last one
+    localStorage.removeItem("trainerSession");
     sessionStorage.setItem("selectedCases", JSON.stringify(selected));
     sessionStorage.setItem("recapMode", JSON.stringify(!!isRecap));
     // The angle picked for each set ("Other angles"), so the trainer's case image matches
