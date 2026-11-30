@@ -59,6 +59,8 @@
         angle: "picture", cube: false, hideCube: true, flash: 0,
         // Your standard angle per set: U turns from the default ({ T: 1, … })
         stdTurn: {},
+        // Case and By pattern: "random" or "recap" (each case once per round)
+        order: "random",
         // Case mode: "bh" BH stickers, or "whole" the case as you hold it (top, front, right)
         caseView: "bh",
         // By pattern
@@ -451,7 +453,7 @@
         next: $("bhNext"), resetStats: $("bhResetStats"),
         cubePanel: $("bhCubePanel"), useCube: $("bhUseCube"), cubeBody: $("bhCubeBody"),
         cover: $("bhCubeCover"), showCube: $("bhShowCube"), resetCube: $("bhResetCube"), hideCube: $("bhHideCube"),
-        view: $("bhView"), twist: $("bhTwist"), flash: $("bhFlash"), answerStyle: $("bhAnswerStyle"),
+        view: $("bhView"), twist: $("bhTwist"), flash: $("bhFlash"), answerStyle: $("bhAnswerStyle"), order: $("bhOrder"),
         renameGrid: $("bhRenameGrid"), renameReset: $("bhRenameReset"),
         // By pattern
         pPanel: $("bhPatternPanel"), pSets: $("bhPSets"), pAngles: $("bhPAngles"), pView: $("bhPView"),
@@ -589,8 +591,15 @@
         loadSubset(settings.set, settings.sub).then(function (cases) {
             if (my !== token) return;
             if (!cases.length) { setFeedback("Couldn't load this subset's pictures.", "bad"); return; }
-            var c = pick(cases);
-            if (q && q.mode === "case" && cases.length > 1 && q.info && q.info.key === c.key) c = pick(cases);
+            var c;
+            if (recapOn()) {
+                // The round is per subset and angle choice: changing either starts a new one
+                c = recapNext("case|" + settings.angle + "|" + settings.caseView, cases, function (o) { return o.key; });
+                els.prompt.textContent = "Which " + subName(settings.set, settings.sub) + " case is this?" + recapProgress();
+            } else {
+                c = pick(cases);
+                if (q && q.mode === "case" && cases.length > 1 && q.info && q.info.key === c.key) c = pick(cases);
+            }
             var turns = pick(anglesFor(c, settings.angle));
             var made = setupFor(c, turns);
             var st = made ? cubeStickers(made.cube) : turned(c.stickers, turns);
@@ -638,8 +647,9 @@
         var also = others.length ? " From what's shown it looks the same as " + others.join(", ") + ", so both count." : "";
         var pattern = " BH pattern: " + patternText(q.info.bh[q.turns]) + ".";
         var where = settings.angle === "picture" ? "" : " Seen at " + angleText(q.info, q.turns) + ".";
-        if (solved) setFeedback("Solved: " + label + "." + pattern + where, "good");
-        else setFeedback((right ? "Right: " : "It's ") + label + "." + pattern + where + also, right ? "good" : "bad");
+        var tail = recapRecord(right, q.info.name);
+        if (solved) setFeedback("Solved: " + label + "." + pattern + where + tail, "good");
+        else setFeedback((right ? "Right: " : "It's ") + label + "." + pattern + where + also + tail, right ? "good" : "bad");
         revealCube();
     }
 
@@ -693,6 +703,40 @@
 
     // ── By pattern ──────────────────────────────────────────────────────
     // Every (case, angle) whose front-right pattern you selected
+
+    // ── Recap: each case once, in a shuffled order ──────────────────────
+    // settings.order: "random" (any case each time) or "recap". A round
+    // goes through every item once (Case: the subset's cases; By pattern:
+    // every selected case angle), then shows the score and what you missed.
+    // Changing what's being asked starts a new round.
+    var recapRound = null;
+
+    function recapOn() { return settings.order === "recap"; }
+
+    function recapNext(kind, items, idOf) {
+        var key = kind + "|" + items.map(idOf).join(",");
+        if (!recapRound || recapRound.key !== key || !recapRound.queue.length) {
+            recapRound = { key: key, queue: shuffle(items.slice()), total: items.length, right: 0, missed: [] };
+        }
+        return recapRound.queue.shift();
+    }
+
+    // " (3 / 12)" for the question being asked
+    function recapProgress() {
+        if (!recapOn() || !recapRound) return "";
+        return " (" + (recapRound.total - recapRound.queue.length) + " / " + recapRound.total + ")";
+    }
+
+    // Count an answer; at the end of a round, the round's result
+    function recapRecord(right, label) {
+        if (!recapOn() || !recapRound) return "";
+        if (right) recapRound.right++;
+        else recapRound.missed.push(label);
+        if (recapRound.queue.length) return "";
+        var r = recapRound;
+        return " Recap done: " + r.right + " / " + r.total + " right" +
+            (r.missed.length ? ". Missed: " + r.missed.join(", ") : "") + ". Next starts a new round.";
+    }
 
     var pool = [];
     var poolCounts = {};
@@ -765,8 +809,14 @@
                 q = null;
                 return;
             }
-            var item = pick(pool);
-            if (q && q.mode === "pattern" && pool.length > 1 && q.info.key === item.c.key && q.turns === item.turns) item = pick(pool);
+            var item;
+            if (recapOn()) {
+                item = recapNext("pattern", pool, function (it) { return it.c.key + "@" + it.turns; });
+                els.prompt.textContent = "Which ZBLL is this?" + recapProgress();
+            } else {
+                item = pick(pool);
+                if (q && q.mode === "pattern" && pool.length > 1 && q.info.key === item.c.key && q.turns === item.turns) item = pick(pool);
+            }
             var made = setupFor(item.c, item.turns);
             var st = made ? cubeStickers(made.cube) : turned(item.c.stickers, item.turns);
             q = { mode: "pattern", info: item.c, turns: item.turns, id: item.id, setup: made && made.setup, st: st, revealed: false, done: false };
@@ -804,7 +854,8 @@
         if (right) bp.right++;
         save("bhStats", stats);
         els.grade.hidden = true;
-        setFeedback(right ? "Counted as right." : "Counted as a miss.", right ? "good" : "bad");
+        var tail = recapRecord(right, q.info.key + " at " + angleText(q.info, q.turns));
+        setFeedback((right ? "Counted as right." : "Counted as a miss.") + tail, right ? "good" : "bad");
         renderPatternGrid();
     }
 
@@ -968,6 +1019,14 @@
         save("bhStats", stats);
         renderStats();
         if (settings.mode === "pattern") renderPatternGrid();
+        // A recap starts over too
+        if (recapOn() && recapRound) { recapRound = null; q = null; next(); }
+    });
+    els.order.addEventListener("change", function () {
+        settings.order = els.order.value;
+        saveSettings();
+        recapRound = null;
+        if (settings.mode === "case" || settings.mode === "pattern") { q = null; next(); }
     });
 
     // Letter keys: the answer button in that position (see KEYS)
@@ -1024,7 +1083,14 @@
 
     // Enter: show the answer (By pattern), or the next question
     document.addEventListener("keydown", function (e) {
-        if (e.key !== "Enter" || (e.target && e.target.closest && e.target.closest("input, select, textarea, button, a, summary"))) return;
+        if (e.key !== "Enter") return;
+        var t = e.target && e.target.closest ? e.target : null;
+        // Answering focuses the answer button you picked; Enter there still
+        // means "next", not "press this button again"
+        var onAnswer = t && t.closest("[data-answer]");
+        if (t && !onAnswer && t.closest("input, select, textarea, button, a, summary")) return;
+        // Not answered yet: Enter on a focused answer picks it
+        if (onAnswer && q && !q.done && !q.revealed) return;
         e.preventDefault();
         if (q && q.mode === "pattern" && !q.revealed) revealPattern();
         else next();
@@ -1198,6 +1264,7 @@
     els.twist.checked = !!settings.twist;
     els.flash.value = String(settings.flash || 0);
     els.answerStyle.value = settings.answers;
+    els.order.value = settings.order === "recap" ? "recap" : "random";
     els.angle.value = settings.angle;
     els.caseView.value = settings.caseView;
     els.pAngles.value = settings.pAngles;
