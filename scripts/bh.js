@@ -391,9 +391,19 @@
     }
 
     // The angles a case can be asked from: "picture", "standard", "other"
-    // (any angle but your standard ones, to learn new angles) or "any"
+    // (any angle but your standard ones, to learn new angles), "std1",
+    // "std2", "std3" (your standard angle after a U, U2 or U') or "any"
+    var STD_TURN = { std1: 1, std2: 2, std3: 3 };
     function anglesFor(c, which) {
         if (which === "standard") return c.standard;
+        if (STD_TURN[which]) {
+            var out = [];
+            c.standard.forEach(function (s) {
+                var t = (s + STD_TURN[which]) % 4;
+                if (out.indexOf(t) < 0) out.push(t);
+            });
+            return out;
+        }
         if (which === "other") {
             var other = [0, 1, 2, 3].filter(function (t) { return c.standard.indexOf(t) < 0; });
             return other.length ? other : [0, 1, 2, 3];
@@ -403,6 +413,13 @@
     }
 
     function angleText(c, turns) {
+        // From your standard angle, when the question is asked that way
+        if (STD_TURN[settings.angle]) return AUF[STD_TURN[settings.angle]] + " from your standard angle";
+        if (c.standard.indexOf(turns) >= 0 && settings.angle !== "picture") return "your standard angle";
+        if (c.standard.length) {
+            var k = (turns - c.standard[0] + 4) % 4;
+            return AUF[k] + " from your standard angle";
+        }
         if (!turns) return "the case picture's angle";
         return AUF[turns] + " from the case picture";
     }
