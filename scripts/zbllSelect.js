@@ -107,6 +107,7 @@ document.querySelectorAll(".zbll-set-container").forEach((setContainer) => {
             // update the tracking variable for the modal
             const currentAngle = parseInt(mainImg.dataset.angle) || 0;
             activeOrientation[set] = currentAngle;
+            saveCaseOrientation();
             updateSubsetTitles(set);
 
             // force all subset images to rotate to match the NEW main angle
@@ -147,6 +148,31 @@ document.querySelectorAll(".zbll-set-container").forEach((setContainer) => {
         });
     });
 });
+
+// The angle picked for each set is remembered, so coming back from the
+// trainer (or a recap) keeps it instead of going back to the default
+const CASE_ORIENTATION_KEY = "zbllCaseOrientation";
+
+function saveCaseOrientation() {
+    try { localStorage.setItem(CASE_ORIENTATION_KEY, JSON.stringify(activeOrientation)); } catch (e) {}
+}
+
+(function restoreCaseOrientation() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(CASE_ORIENTATION_KEY)); } catch (e) {}
+    if (!saved || typeof saved !== "object") {
+        try { saved = JSON.parse(sessionStorage.getItem("caseOrientation")); } catch (e) {}
+    }
+    if (!saved || typeof saved !== "object") return;
+    Object.keys(saved).forEach((set) => {
+        const angle = parseInt(saved[set], 10) || 0;
+        const container = document.getElementById(`container-${set}`);
+        if (!angle || !container) return;
+        // Same as clicking that angle's thumbnail: swaps it into the main picture
+        const btn = container.querySelector(`.orientation-options .case-trigger[data-angle="${angle}"]`);
+        if (btn) btn.click();
+    });
+})();
 
 function toggleSubsetSelection(set, subset) {
     const key = `${set}-${subset}`;

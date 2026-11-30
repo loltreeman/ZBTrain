@@ -871,9 +871,19 @@ function removeTwoSidedMask() {
     if (window.virtualCube && window.virtualCube.draw) window.virtualCube.draw();
 }
 
-// Any turn (a U turn too) ends the recognition: show the whole cube
+// A U turn is still recognising (looking from another side): once it's
+// done, hide whatever is now at the back and left. The first move of the
+// alg ends the recognition: show the whole cube.
 document.addEventListener("cubeFirstMove", removeTwoSidedMask);
-document.addEventListener("cubeAUFMove", removeTwoSidedMask);
+document.addEventListener("cubeAUFMove", function () {
+    if (!twoSidedPieces) return;
+    // The event comes just before the turn; re-mask after it
+    setTimeout(function () {
+        if (!twoSidedPieces || timerStatus !== "Start") return;
+        removeTwoSidedMask();
+        applyTwoSidedMask();
+    }, 0);
+});
 
 // Whether the virtual cube already has the shown case on it (then keep it)
 function awaitingNextSolveStarted() {
