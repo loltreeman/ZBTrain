@@ -526,6 +526,11 @@
     height: 84px;
 }
 
+.bh-answer-cube {
+    width: 88px;
+    height: 88px;
+}
+
 /* Renaming */
 
 .bh-rename summary {
