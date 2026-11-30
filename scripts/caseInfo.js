@@ -354,17 +354,11 @@
         return parseInt((ori || {})[set], 10) || 0;
     }
 
-    // The drawing shows the front-right corner, so a back or left slot would
-    // be out of sight: turn the cube (only for the picture) to bring it round
-    function slotView(c, setup) {
-        if (c.deck !== "ZBLS" || !c.slot || c.slot === "FR" || !window.LSLL || !LSLL.brokenSlots) return "";
-        var turn = "";
-        ["y", "y2", "y'"].some(function (r) {
-            var b = LSLL.brokenSlots(virtualCube.makeCube(setup + " " + r));
-            if (b.length === 1 && b[0] === "FR") { turn = " " + r; return true; }
-            return false;
-        });
-        return turn;
+    // Draw a ZBLS case from its slot's own corner: FL from the front-left,
+    // BR and BL from behind, so the slot is where it really is
+    function slotView(c) {
+        var v = c.deck === "ZBLS" && c.slot && CubeViews.slotView ? CubeViews.slotView(c.slot) : null;
+        return v || { turn: "", view: "classic" };
     }
 
     function fmt(t) { return t == null ? "–" : t.toFixed(2) + "s"; }
@@ -386,7 +380,10 @@
         var drawn = !c.img && setup && window.CubeViews && window.virtualCube;
         els.img.hidden = !!drawn;
         els.canvas.hidden = !drawn;
-        if (drawn) CubeViews.renderTo(els.canvas, "classic", virtualCube.makeCube(setup + slotView(c, setup)), 120);
+        if (drawn) {
+            var view = slotView(c);
+            CubeViews.renderTo(els.canvas, view.view, virtualCube.makeCube(setup + (view.turn ? " " + view.turn : "")), 120);
+        }
         else els.img.src = encodeURI(c.img);
         els.img.alt = c.name;
         var angle = caseAngle(c.set);
