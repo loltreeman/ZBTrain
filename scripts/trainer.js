@@ -75,7 +75,7 @@ if (selectedCasesRaw && selectedCasesRaw.length) {
                         var arr =
                             zbllScrambles[this.set][this.subset][this.caseName];
                         if (arr && arr.length)
-                            return arr[Math.floor(Math.random() * arr.length)];
+                            return zbllAtAngle(this, arr[Math.floor(Math.random() * arr.length)]);
                     }
                 } catch (e) {}
                 return (
@@ -280,6 +280,7 @@ function trainerSetup() {
     } else {
         displayCaseCount(toTrain, "numSelected", "selected");
     }
+    if (!lsllMode && isZbllSession()) setupZbllAngles();
 }
 
 function shuffleArray(arr) {
@@ -743,6 +744,136 @@ function setupLsllSlots() {
     });
     lsllSlotLabel();
 }
+
+// ── ZBLL angles and two-sided recognition ─────────────────────────────
+// Angles: which pre-AUFs (from the case to the angle of its picture, at the
+// angle picked for the set on the ZBLL page) a case can come with. The saved
+// scramble is turned with a U move to get there (scripts/casePicture.js).
+// Two sides: only the front and right of the last layer show until the
+// first turn (2-sided recognition).
+
+function isZbllSession() {
+    return toTrain.length > 0 && toTrain.every(function (c) { return c.set !== "ZBLS" && c.set !== "LSLL"; });
+}
+
+// Ticked pre-AUFs as quarter turns (0 none, 1 U, 2 U2, 3 U'); all four by default
+function zbllAngles() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem("zbllAngles")); } catch (e) {}
+    if (!Array.isArray(saved)) return [0, 1, 2, 3];
+    saved = saved.map(Number).filter(function (q) { return q >= 0 && q <= 3; });
+    return saved.length ? saved : [0, 1, 2, 3];
+}
+
+function zbllSides() {
+    return localStorage.getItem("zbllSides") === "two" ? "two" : "all";
+}
+
+// The picture's angle for a set, in quarter turns (the ZBLL page's rotation)
+function zbllPictureQuarters(set) {
+    var ori = {};
+    try { ori = JSON.parse(sessionStorage.getItem("caseOrientation") || "{}") || {}; } catch (e) {}
+    return Math.round((parseInt(ori[set], 10) || 0) / 90);
+}
+
+// A saved ZBLL scramble, turned so the case comes at one of your angles.
+// Without the case's picture (not loaded yet) the scramble stays as it is.
+function zbllAtAngle(c, setup) {
+    c._preAuf = null;
+    if (!window.CasePicture || !c._picture) return setup;
+    var turn = CasePicture.turnToPicture(setup, c._picture, zbllPictureQuarters(c.set));
+    if (turn === null) return setup;
+    var angles = zbllAngles();
+    var k = angles[Math.floor(Math.random() * angles.length)];
+    c._preAuf = k;
+    var toPicture = { "": 0, "U": 1, "U2": 2, "U'": 3 }[turn];
+    // The case at the picture's angle, then turned back by the pre-AUF
+    return CasePicture.addU(setup, toPicture - k);
+}
+
+// Read every case's picture once; then a case can be put at any angle
+function loadZbllPictures() {
+    if (!window.CasePicture) return Promise.resolve();
+    return Promise.all(toTrain.map(function (c) {
+        var img = c.getImg ? c.getImg() : "";
+        return CasePicture.load(img).then(function (pic) { c._picture = pic; });
+    }));
+}
+
+function setupZbllAngles() {
+    var section = document.getElementById("zbllAngleSection");
+    if (section) section.hidden = false;
+
+    var boxes = section ? section.querySelectorAll("#zbllAnglePicks input[type=checkbox]") : [];
+    var saved = zbllAngles();
+    boxes.forEach(function (b) {
+        b.checked = saved.indexOf(parseInt(b.value, 10)) >= 0;
+        b.addEventListener("change", function () {
+            var picked = [];
+            boxes.forEach(function (x) { if (x.checked) picked.push(parseInt(x.value, 10)); });
+            // Always keep at least one angle
+            if (!picked.length) { b.checked = true; picked = [parseInt(b.value, 10)]; }
+            try { localStorage.setItem("zbllAngles", JSON.stringify(picked)); } catch (e) {}
+            if (timerStatus === "Stop" && !awaitingNextSolveStarted()) prevCase = generateScramble();
+        });
+    });
+
+    var sides = document.getElementById("zbllSidesSelect");
+    if (sides) {
+        sides.value = zbllSides();
+        sides.addEventListener("change", function () {
+            try { localStorage.setItem("zbllSides", sides.value); } catch (e) {}
+            if (sides.value !== "two") removeTwoSidedMask();
+            sides.blur();
+        });
+    }
+
+    // The first case came before the pictures were read: give a new one at
+    // one of your angles, as long as it hasn't been started
+    loadZbllPictures().then(function () {
+        if (count === 0 && timerStatus === "Stop" && !awaitingNextSolveStarted()) prevCase = generateScramble();
+    });
+}
+
+// Two sides: the case as you see it from the front-right corner. The top and
+// the front and right of the last layer show; its back and left stickers are
+// greyed out (for the views that draw them: top, net, qCube) until the first turn
+var twoSidedPieces = null;
+var TWO_SIDED_MASK = "rgba(128, 128, 128, 0.85)";
+
+function applyTwoSidedMask() {
+    twoSidedPieces = null;
+    if (zbllSides() !== "two" || lsllMode || !isZbllSession() || !window.cube3) return;
+    var vc = document.getElementById("virtualCubeCheckbox");
+    if (!vc || !vc.checked) return;
+    var cubies = window.cube3.cubies;
+    twoSidedPieces = [];
+    Object.keys(cubies).forEach(function (k) {
+        if (k.charAt(2) !== "U") return;
+        var cubie = cubies[k];
+        if (!cubie || !cubie.colors) return;
+        var faces = [];
+        if (k.charAt(0) === "B") faces.push(3); // back
+        if (k.charAt(1) === "L") faces.push(4); // left
+        if (!faces.length) return;
+        faces.forEach(function (f) { cubie.colors[f] = TWO_SIDED_MASK; });
+        twoSidedPieces.push(cubie);
+    });
+    if (window.virtualCube && window.virtualCube.draw) window.virtualCube.draw();
+}
+
+function removeTwoSidedMask() {
+    if (!twoSidedPieces) return;
+    twoSidedPieces.forEach(function (cubie) {
+        if (cubie.original_colors) cubie.colors = cubie.original_colors.slice();
+    });
+    twoSidedPieces = null;
+    if (window.virtualCube && window.virtualCube.draw) window.virtualCube.draw();
+}
+
+// Any turn (a U turn too) ends the recognition: show the whole cube
+document.addEventListener("cubeFirstMove", removeTwoSidedMask);
+document.addEventListener("cubeAUFMove", removeTwoSidedMask);
 
 // Whether the virtual cube already has the shown case on it (then keep it)
 function awaitingNextSolveStarted() {
@@ -3724,6 +3855,7 @@ if (window.virtualCube && window.virtualCube.applyScramble) {
     var originalApplyScramble = window.virtualCube.applyScramble;
 
     window.virtualCube.applyScramble = function (scramble) {
+        removeTwoSidedMask();
         originalApplyScramble.call(this, scramble);
 
         saveOriginalColors();
@@ -3733,6 +3865,8 @@ if (window.virtualCube && window.virtualCube.applyScramble) {
         // out moves made in between, e.g. from a smart cube or continuous mode.
         snapshotRecallStickers();
         applyMaskToVirtualCube();
+        // ZBLL two-sided recognition: front and right only until the first turn
+        applyTwoSidedMask();
     };
 }
 
