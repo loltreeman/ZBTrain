@@ -1402,7 +1402,9 @@ function renderRecapDone() {
         } else if (window.CubeViews && window.virtualCube) {
             var canvas = document.createElement("canvas");
             slot.appendChild(canvas);
-            try { CubeViews.renderTo(canvas, "classic", virtualCube.makeCube(c.getSetup()), 48); } catch (e) { slot.removeChild(canvas); }
+            // A ZBLS case in another slot is drawn from that slot's corner
+            var view = c.set === "ZBLS" && c.slot && CubeViews.slotView ? CubeViews.slotView(c.slot) : { turn: "", view: "classic" };
+            try { CubeViews.renderTo(canvas, view.view, virtualCube.makeCube(c.getSetup() + (view.turn ? " " + view.turn : "")), 48); } catch (e) { slot.removeChild(canvas); }
         }
     });
     var presetBox = overlay.querySelector('[data-ref="recapPreset"]');

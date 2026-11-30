@@ -254,8 +254,40 @@
         drawCells(ctx, cells, ox, oy);
     }
 
+    // Classic 3D seen from the front-left corner: U on top, F large, L on the
+    // left. Draws the cube's mirror image, flipped back on screen.
+    var LR = { L: "R", _: "_", R: "L" };
+    function drawClassicLeft(ctx, cube, ox, oy) {
+        var mirror = { cubies: {} };
+        Object.keys(cube.cubies).forEach(function (k) {
+            var col = cube.cubies[k].colors.slice();
+            var right = col[1];
+            col[1] = col[4];
+            col[4] = right;
+            mirror.cubies[k.charAt(0) + LR[k.charAt(1)] + k.charAt(2)] = new Cube(col);
+        });
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(-1, 1);
+        cube.draw.call(mirror, ctx, 0, 0);
+        ctx.restore();
+    }
+
+    // How to draw a ZBLS case so its slot is where it really is, with the
+    // cube held normally: { turn: cube rotation to add, view }. Right slots
+    // in the 3D view from the front-right, left slots from the front-left.
+    // A back slot shows on the back column of its side, as in your hands.
+    var SLOT_VIEWS = {
+        FR: { turn: "", view: "classic" },
+        BR: { turn: "", view: "classic" },
+        FL: { turn: "", view: "classicLeft" },
+        BL: { turn: "", view: "classicLeft" },
+    };
+    function slotView(slot) { return SLOT_VIEWS[slot] || SLOT_VIEWS.FR; }
+
     var VIEWS = {
         classic: { label: "Classic 3D", draw: function (ctx, cube, ox, oy) { cube.draw(ctx, ox, oy); } },
+        classicLeft: { label: "Classic 3D (left)", hidden: true, draw: drawClassicLeft },
         iso:     { label: "Isometric",  draw: function (ctx, cube, ox, oy) { drawIsometric(ctx, getStickers(cube), ox, oy); } },
         top:     { label: "Top (4 sides)", draw: function (ctx, cube, ox, oy) { drawTop(ctx, getStickers(cube), ox, oy); } },
         net:     { label: "Net",        draw: function (ctx, cube, ox, oy) { drawNet(ctx, getStickers(cube), ox, oy); } },
@@ -311,7 +343,8 @@
 
     window.CubeViews = {
         getStickers: getStickers,
-        names: Object.keys(VIEWS),
+        names: Object.keys(VIEWS).filter(function (n) { return !VIEWS[n].hidden; }),
+        slotView: slotView,
         has: function (name) { return !!VIEWS[name]; },
         label: function (name) { return VIEWS[name] ? VIEWS[name].label : name; },
         draw: function (name, ctx, cube, ox, oy) {
