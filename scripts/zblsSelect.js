@@ -205,6 +205,8 @@
             });
         });
         if (!list.length) return;
+        // A new session: the trainer won't offer to continue the last one
+        localStorage.removeItem("trainerSession");
         sessionStorage.setItem("selectedCases", JSON.stringify(list));
         sessionStorage.setItem("recapMode", JSON.stringify(!!isRecap));
         location.href = location.pathname.replace(/zbls\.html$/, "") + "trainer.html";

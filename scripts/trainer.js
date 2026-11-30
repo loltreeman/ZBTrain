@@ -1,3 +1,27 @@
+// Opened in a new tab (or after closing the old one): the cases you picked
+// were kept for that tab only. If your last session was left unfinished,
+// bring its cases back so you can continue it (see "Keep a session" below).
+(function restoreSessionCases() {
+    if (/[?&](lsll|learn=)/.test(location.search)) return;
+    var picked = null;
+    try { picked = JSON.parse(sessionStorage.getItem("selectedCases")); } catch (e) {}
+    if (picked && picked.length) return;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("trainerSession")); } catch (e) {}
+    if (!s || !Array.isArray(s.cases) || !s.cases.length) return;
+    if (s.savedAt && Date.now() - s.savedAt > 7 * 24 * 60 * 60 * 1000) return; // older than a week
+    // Something left to continue: a recap half done, its results, or a narrowed list
+    var unfinished = (s.doneOpen && s.recapCases && s.recapCases.length) ||
+        (s.recap && s.queue && s.queue.length && s.queue.length < s.recapCases.length) ||
+        (!s.recap && s.train && s.train.length && s.train.length < s.cases.length);
+    if (!unfinished) return;
+    try {
+        sessionStorage.setItem("selectedCases", JSON.stringify(s.cases));
+        sessionStorage.setItem("recapMode", JSON.stringify(!!s.recap));
+        if (s.orientation) sessionStorage.setItem("caseOrientation", s.orientation);
+    } catch (e) {}
+})();
+
 var selectedCasesRaw = JSON.parse(sessionStorage.getItem("selectedCases")); // this would prefer selectedCases produced by zbllSelect.js / zblsSelect.js (array of {set, subset, caseName, algs?})
 var recap = false;
 // trainer.html?lsll: last slot + last layer, every case generated (scripts/lsll.js)
@@ -281,6 +305,8 @@ function trainerSetup() {
         displayCaseCount(toTrain, "numSelected", "selected");
     }
     if (!lsllMode && isZbllSession()) setupZbllAngles();
+    // After a refresh: continue the session you were in, or start fresh
+    setTimeout(checkSavedSession, 0);
 }
 
 function shuffleArray(arr) {
@@ -1350,6 +1376,7 @@ function removeElement(c) {
         sessionStorage.setItem("recapMode", JSON.stringify(false));
         showRecapDone();
     }
+    saveSession();
 }
 
 // ── Recap complete ──────────────────────────────────────────────────────
@@ -1367,6 +1394,7 @@ function setTrainCases(cases) {
     toTrain.length = 0;
     cases.forEach(function (c) { toTrain.push(c); });
     displayCaseCount(toTrain, "numSelected", "selected");
+    saveSession();
 }
 
 function startRecap(cases) {
@@ -1377,6 +1405,7 @@ function startRecap(cases) {
     recapCases = toRecap.slice();
     recapStartedAt = new Date().toISOString();
     displayCaseCount(toRecap, "numRecap", "to recap");
+    saveSession();
 }
 
 // How each case went in this recap, slowest first (DNFs on top)
@@ -1428,6 +1457,7 @@ function showRecapDone() {
     if (continuousTimeout) { clearTimeout(continuousTimeout); continuousTimeout = null; }
     // Some ways of ending a solve log it just after this is called
     setTimeout(renderRecapDone, 0);
+    saveSession();
 }
 
 function renderRecapDone() {
@@ -1582,6 +1612,131 @@ function closeRecapDone(choice) {
     updateContinuousHint();
     // Pick up continuous training where it left off
     if (isContinuousOn() && !continuousPaused && timerStatus === "Stop") scheduleContinuousNext();
+    saveSession();
+}
+
+// ── Keep a session through a refresh ────────────────────────────────────
+// Your solves are saved as you go (zbllAttempts), but the session itself
+// lives in memory: how far you are in a recap, its results, and which cases
+// you narrowed training down to. It's saved (localStorage, with the cases
+// you picked) after every change; after a refresh, or opening the trainer
+// again after closing the tab, you're asked to continue or start fresh.
+// Starting from the ZBLL or ZBLS page always starts fresh (they clear it).
+// A session left for more than a week isn't offered any more.
+var SESSION_KEY = "trainerSession";
+var SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+var sessionPromptOpen = false;
+
+function sessionSig() {
+    return JSON.stringify(allPickedCases.map(caseStoreKey));
+}
+
+function saveSession() {
+    if (lsllMode || learnMode || sessionPromptOpen) return;
+    var keys = function (list) { return list.map(caseStoreKey); };
+    try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+            savedAt: Date.now(),
+            // What the selection page gave the trainer, to rebuild it in a new tab
+            cases: selectedCasesRaw || [],
+            orientation: sessionStorage.getItem("caseOrientation"),
+            sig: sessionSig(),
+            recap: !!recap,
+            queue: keys(toRecap),
+            recapCases: keys(recapCases),
+            recapStartedAt: recapStartedAt,
+            train: keys(toTrain),
+            doneOpen: !!recapDoneOpen,
+        }));
+    } catch (e) {}
+}
+
+// What a saved session has that a fresh start wouldn't, in words, or null
+function sessionWorthKeeping(s) {
+    if (s.doneOpen && s.recapCases.length) return "You'd just finished a recap of " + s.recapCases.length + " cases. Continue to see its results again.";
+    if (s.recap && s.queue.length && s.queue.length < s.recapCases.length) {
+        var done = s.recapCases.length - s.queue.length;
+        return "You were recapping: " + done + " of " + s.recapCases.length + " cases done.";
+    }
+    if (!s.recap && s.train.length && s.train.length < allPickedCases.length) {
+        return "You were training " + s.train.length + " of the " + allPickedCases.length + " cases you picked.";
+    }
+    return null;
+}
+
+function checkSavedSession() {
+    if (lsllMode || learnMode) return;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) {}
+    var stale = s && s.savedAt && Date.now() - s.savedAt > SESSION_MAX_AGE;
+    if (!s || stale || s.sig !== sessionSig()) { saveSession(); return; }
+    var byKey = {};
+    allPickedCases.forEach(function (c) { byKey[caseStoreKey(c)] = c; });
+    var toCases = function (list) { return (list || []).map(function (k) { return byKey[k]; }).filter(Boolean); };
+    var text = sessionWorthKeeping(s);
+    if (!text) { saveSession(); return; }
+
+    sessionPromptOpen = true;
+    var overlay = document.createElement("div");
+    overlay.id = "sessionPrompt";
+    overlay.className = "case-info-overlay";
+    overlay.innerHTML =
+        '<div class="case-info-card session-prompt-card" role="dialog" aria-modal="true" aria-labelledby="sessionPromptTitle">' +
+        '<div class="case-info-header"><h3 id="sessionPromptTitle">Continue your session?</h3></div>' +
+        '<div class="case-info-body"><p>' + text + "</p>" +
+        '<p class="recap-next-hint">Your solves are saved either way.</p>' +
+        '<div class="recap-done-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-act="continue">Continue</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-act="fresh">Start fresh</button>' +
+        "</div></div></div>";
+    document.body.appendChild(overlay);
+
+    // While it's open, keys don't start the timer or turn the cube
+    var blockKeys = function (e) {
+        if (!sessionPromptOpen) return;
+        if (e.key === "Escape") { e.preventDefault(); finish("fresh"); }
+        if (e.key !== "Tab" && e.key !== "Enter") e.stopPropagation();
+        if (e.key === " " && e.target.tagName !== "BUTTON") e.preventDefault();
+    };
+    var blockKeyUp = function (e) { if (sessionPromptOpen) e.stopPropagation(); };
+    window.addEventListener("keydown", blockKeys, true);
+    window.addEventListener("keyup", blockKeyUp, true);
+
+    function finish(choice) {
+        if (!sessionPromptOpen) return;
+        sessionPromptOpen = false;
+        window.removeEventListener("keydown", blockKeys, true);
+        window.removeEventListener("keyup", blockKeyUp, true);
+        overlay.remove();
+        if (choice === "continue") {
+            var train = toCases(s.train);
+            if (train.length) setTrainCases(train);
+            recapCases = toCases(s.recapCases);
+            recapStartedAt = s.recapStartedAt || null;
+            if (s.doneOpen) {
+                recap = false;
+                sessionStorage.setItem("recapMode", JSON.stringify(false));
+                showRecapDone();
+            } else if (s.recap) {
+                recap = true;
+                sessionStorage.setItem("recapMode", JSON.stringify(true));
+                toRecap = toCases(s.queue);
+                displayCaseCount(toRecap, "numRecap", "to recap");
+            }
+            // The case on screen came from the fresh start: take one from the saved session
+            if (timerStatus === "Stop" && !s.doneOpen) prevCase = generateScramble();
+        }
+        saveSession();
+        if (timerRef && timerRef.focus) timerRef.focus();
+    }
+
+    overlay.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-act]");
+        if (btn) finish(btn.dataset.act);
+    });
+    overlay.hidden = false;
+    var first = overlay.querySelector('[data-act="continue"]');
+    if (first) first.focus();
 }
 
 var originalGetAlgsArray = toTrain.length > 0 ? toTrain[0].getAlgsArray : null;
