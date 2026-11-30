@@ -57,6 +57,8 @@
     var defaults = {
         mode: "name", view: "3d", twist: false, set: "T", sub: "2GLL", answers: "pictures",
         angle: "picture", cube: false, hideCube: true, flash: 0,
+        // Case mode: "bh" BH stickers, or "whole" the case as you hold it (top, front, right)
+        caseView: "bh",
         // By pattern
         pSel: PATTERNS.map(function (p) { return p + ":"; }), pSets: null, pAngles: "all", pView: "two",
     };
@@ -135,6 +137,26 @@
         var top = "";
         for (var i = 0; i < 9; i++) top += st["U" + i] === Y ? "Y" : ".";
         return patternId(classify(st)) + "|" + top;
+    }
+
+    // What you see of the whole case from the front-right (top, front and
+    // right rows), whatever colour is in front: the side colours only count
+    // relative to each other, as there are no centres to go by
+    function wholeSigOf(st) {
+        var best = null;
+        for (var shift = 0; shift < 4; shift++) {
+            var lab = {};
+            lab[Y] = "Y";
+            CYCLE.forEach(function (col, i) { lab[col] = "abcd".charAt((i + shift) % 4); });
+            var s = GF.SHOW.twisty.map(function (id) { return lab[st[id]] || "?"; }).join("");
+            if (best === null || s < best) best = s;
+        }
+        return best;
+    }
+
+    // The signature for what Case mode shows
+    function caseSig(c, turns) {
+        return settings.caseView === "whole" ? c.wsigs[turns] : c.sigs[turns];
     }
 
     // ── Standard angles ─────────────────────────────────────────────────
@@ -342,13 +364,14 @@
             subsetCache[key] = Promise.all(cases.map(function (name) {
                 var k = set + "-" + sub + "-" + name;
                 return GF.loadCase(k).then(function (st) {
-                    var bh = [], sigs = [];
+                    var bh = [], sigs = [], wsigs = [];
                     for (var t = 0; t < 4; t++) {
                         var s = turned(st, t);
                         bh.push(classify(s));
                         sigs.push(sigOf(s));
+                        wsigs.push(wholeSigOf(s));
                     }
-                    return { set: set, sub: sub, name: name, key: k, stickers: st, bh: bh, sigs: sigs, standard: standardAngles(set, st) };
+                    return { set: set, sub: sub, name: name, key: k, stickers: st, bh: bh, sigs: sigs, wsigs: wsigs, standard: standardAngles(set, st) };
                 }).catch(function () { return null; });
             })).then(function (list) { return list.filter(Boolean); });
         }
@@ -367,9 +390,14 @@
         return allCases;
     }
 
-    // The angles a case can be asked from: "picture", "standard" or "any"
+    // The angles a case can be asked from: "picture", "standard", "other"
+    // (any angle but your standard ones, to learn new angles) or "any"
     function anglesFor(c, which) {
         if (which === "standard") return c.standard;
+        if (which === "other") {
+            var other = [0, 1, 2, 3].filter(function (t) { return c.standard.indexOf(t) < 0; });
+            return other.length ? other : [0, 1, 2, 3];
+        }
         if (which === "any" || which === "all") return [0, 1, 2, 3];
         return [0];
     }
@@ -386,6 +414,7 @@
         tabs: document.querySelectorAll("[data-mode]"),
         stats: $("bhStats"), subsetRow: $("bhSubsetRow"), set: $("bhSet"), sub: $("bhSub"),
         angleField: $("bhAngleField"), angle: $("bhAngle"),
+        caseViewField: $("bhCaseViewField"), caseView: $("bhCaseView"),
         prompt: $("bhPrompt"), picture: $("bhPicture"), story: $("bhStory"), feedback: $("bhFeedback"),
         typeForm: $("bhTypeForm"), typed: $("bhTyped"), answers: $("bhAnswers"),
         next: $("bhNext"), resetStats: $("bhResetStats"),
@@ -535,13 +564,14 @@
             var made = setupFor(c, turns);
             var st = made ? cubeStickers(made.cube) : turned(c.stickers, turns);
             // Cases that look the same from any angle you could be asked
-            var sig = c.sigs[turns];
+            var sig = caseSig(c, turns);
             var same = cases.filter(function (o) {
-                return anglesFor(o, settings.angle).some(function (t) { return o.sigs[t] === sig; });
+                return anglesFor(o, settings.angle).some(function (t) { return caseSig(o, t) === sig; });
             }).map(function (o) { return o.name; });
             q = { mode: "case", info: c, turns: turns, cases: cases, setup: made && made.setup, right: same, done: false };
-            els.picture.innerHTML = draw(st, bhShow(st));
-            els.picture.setAttribute("aria-label", "BH stickers of a " + subName(settings.set, settings.sub) + " case");
+            var whole = settings.caseView === "whole";
+            els.picture.innerHTML = draw(st, whole ? GF.SHOW.twisty : bhShow(st));
+            els.picture.setAttribute("aria-label", (whole ? "The top, front and right of a " : "BH stickers of a ") + subName(settings.set, settings.sub) + " case");
             caseButtons(cases);
             loadCube();
             startFlash();
@@ -549,12 +579,15 @@
     }
 
     function caseButtons(cases) {
-        var pics = settings.answers === "pictures";
+        var cubes = settings.answers === "cubes";
+        var pics = settings.answers === "pictures" || cubes;
         var std = settings.angle === "standard";
         els.answers.className = "bh-answers " + (pics ? "is-cases" : "is-names");
         els.answers.innerHTML = cases.map(function (c, i) {
             var pic = "";
-            if (pics && std) pic = '<span class="bh-answer-pic bh-answer-full" aria-hidden="true">' + GF.draw2D(turned(c.stickers, c.standard[0]), null) + "</span>";
+            // Each case the way you know it: top, front and right at your standard angle
+            if (cubes) pic = '<span class="bh-answer-pic bh-answer-cube" aria-hidden="true">' + GF.draw3D(turned(c.stickers, c.standard[0]), GF.SHOW.twisty) + "</span>";
+            else if (pics && std) pic = '<span class="bh-answer-pic bh-answer-full" aria-hidden="true">' + GF.draw2D(turned(c.stickers, c.standard[0]), null) + "</span>";
             else if (pics) pic = '<img class="bh-answer-img" src="svg/top/' + encodeURIComponent(c.key) + '.svg" alt="">';
             return '<button type="button" class="bh-answer" data-answer="' + c.name + '" aria-label="' + esc(c.key) + '">' + keyHint(i) + pic +
                 '<span class="bh-answer-name"' + (pics ? " data-reveal" : "") + ">" + esc(c.name) + "</span></button>";
@@ -571,7 +604,7 @@
         els.answers.classList.add("is-done");
         var label = q.info.key;
         var others = q.right.filter(function (n) { return n !== q.info.name; });
-        var also = others.length ? " With only these stickers it looks the same as " + others.join(", ") + ", so both count." : "";
+        var also = others.length ? " From what's shown it looks the same as " + others.join(", ") + ", so both count." : "";
         var pattern = " BH pattern: " + patternText(q.info.bh[q.turns]) + ".";
         var where = settings.angle === "picture" ? "" : " Seen at " + angleText(q.info, q.turns) + ".";
         if (solved) setFeedback("Solved: " + label + "." + pattern + where, "good");
@@ -790,6 +823,7 @@
         var m = settings.mode;
         els.subsetRow.hidden = m === "name" || m === "pattern";
         els.angleField.hidden = m !== "case";
+        els.caseViewField.hidden = m !== "case";
         els.story.hidden = m !== "story";
         els.typeForm.hidden = m === "case" || m === "pattern";
         els.answers.hidden = m === "pattern";
@@ -956,6 +990,12 @@
         q = null;
         next();
     });
+    els.caseView.addEventListener("change", function () {
+        settings.caseView = els.caseView.value;
+        saveSettings();
+        q = null;
+        next();
+    });
 
     // By pattern controls
     els.pGrid.addEventListener("click", function (e) {
@@ -1083,6 +1123,7 @@
     els.flash.value = String(settings.flash || 0);
     els.answerStyle.value = settings.answers;
     els.angle.value = settings.angle;
+    els.caseView.value = settings.caseView;
     els.pAngles.value = settings.pAngles;
     els.pView.value = settings.pView;
     els.useCube.checked = !!settings.cube;
@@ -1095,6 +1136,7 @@
     // For checking from the console
     window.BHTrainer = {
         classify: classify, turnU: turnU, turned: turned, patternStickers: patternStickers, setupFor: setupFor,
-        loadSubset: loadSubset, loadAll: loadAll, cubeStickers: cubeStickers, sigOf: sigOf, standardAngles: standardAngles,
+        loadSubset: loadSubset, loadAll: loadAll, cubeStickers: cubeStickers, sigOf: sigOf, wholeSigOf: wholeSigOf, standardAngles: standardAngles,
+        anglesFor: anglesFor,
     };
 })();

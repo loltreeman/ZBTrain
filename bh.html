@@ -64,7 +64,15 @@
           <select id="bhAngle" class="input">
             <option value="picture">Case picture</option>
             <option value="standard">Standard angle</option>
+            <option value="other">Other angles (not your standard)</option>
             <option value="any">Any angle</option>
+          </select>
+        </label>
+        <label class="field field-inline" id="bhCaseViewField">
+          <span>Show</span>
+          <select id="bhCaseView" class="input">
+            <option value="bh">BH stickers</option>
+            <option value="whole">Whole case (top, front, right)</option>
           </select>
         </label>
       </div>
@@ -206,6 +214,7 @@
           <span>Case mode answers</span>
           <select id="bhAnswerStyle" class="input">
             <option value="pictures">Case pictures</option>
+            <option value="cubes">3D, at your standard angle</option>
             <option value="names">Case names</option>
           </select>
         </label>
@@ -223,7 +232,8 @@
       <h2 class="section-title" id="bhHelpTitle">The modes</h2>
       <ul>
         <li><strong>Name:</strong> a random BH pattern. Click its picture or type its name.</li>
-        <li><strong>Case:</strong> pick a subset (one COLL). You see one of its cases at the angle of its case picture, with only the BH stickers, and pick which case it is.</li>
+        <li><strong>Case:</strong> pick a subset (one COLL). You see one of its cases, with only the BH stickers or the whole case as you hold it (top, front and right), and pick which case it is.</li>
+        <li><strong>Learning a new angle:</strong> in Case mode, set Angle to "Other angles", Show to "Whole case" and the answers (in Settings) to "3D, at your standard angle". You see a case from an angle you don't know yet, and pick it from the cases drawn at the angle you already know.</li>
         <li><strong>Angles:</strong> your standard angle is: T and U with the oriented corners in front; L with the oriented corner front-right and the other front corner's yellow facing you; Sune and Antisune with the oriented corner front-right; H and Pi with "chameleon eyes", the front corners' yellow facing left and right. H has two such angles. "Any angle" asks from all 4.</li>
         <li><strong>By pattern:</strong> use the 36 front-right patterns (12 patterns, each with the corner oriented or twisted either way) as presets. You get every ZBLL, at your standard angles or all 4, that shows a pattern you picked, and you recognise it from two sides. Solve it on the virtual cube or a smart cube, or use the scramble on a real cube, then show the answer.</li>
         <li><strong>Story:</strong> a whole ZBLL. Name the BH pattern at each corner, going round anticlockwise from the front-right corner (front-right, back-right, back-left, front-left). Look at each corner as if it were in front-right.</li>
