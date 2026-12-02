@@ -28,22 +28,54 @@
         return cases.length && cases[0].set === "ZBLS" ? "ZBLS" : "ZBLL";
     }
 
-    // [{ id, name, count }] for a deck
-    function list(deck) {
+    // [{ id, name, count, has }] for a deck. has: how many of `cases` (optional)
+    // the preset already contains.
+    function list(deck, cases) {
+        cases = cases || [];
         if (deck === "ZBLS") {
             var z = read("zblsPresets", {});
             return Object.keys(z).sort(function (a, b) { return a.localeCompare(b); })
-                .map(function (name) { return { id: name, name: name, count: (z[name] || []).length }; });
+                .map(function (name) {
+                    var keys = z[name] || [];
+                    var has = cases.filter(function (c) { return keys.indexOf(c.subset + "-" + c.caseName) >= 0; }).length;
+                    return { id: name, name: name, count: keys.length, has: has };
+                });
         }
         return read("presetOrder", []).map(function (id) {
             var p = read("preset_" + id, null);
             if (!p) return null;
+            var sel = p.modalSelections || {};
             var count = 0;
-            Object.keys(p.modalSelections || {}).forEach(function (k) {
-                Object.keys(p.modalSelections[k]).forEach(function (c) { if (p.modalSelections[k][c]) count++; });
+            Object.keys(sel).forEach(function (k) {
+                Object.keys(sel[k]).forEach(function (c) { if (sel[k][c]) count++; });
             });
-            return { id: id, name: p.name || "(No name)", count: count };
+            var has = cases.filter(function (c) { var s = sel[c.set + "-" + c.subset]; return !!(s && s[c.caseName]); }).length;
+            return { id: id, name: p.name || "(No name)", count: count, has: has };
         }).filter(Boolean);
+    }
+
+    // Take cases out of an existing preset. Returns { name, removed }.
+    function remove(deck, id, cases) {
+        var removed = 0;
+        if (deck === "ZBLS") {
+            var z = read("zblsPresets", {});
+            if (!z[id]) throw new Error("That preset no longer exists.");
+            var drop = cases.map(function (c) { return c.subset + "-" + c.caseName; });
+            var keys = z[id].filter(function (k) { if (drop.indexOf(k) >= 0) { removed++; return false; } return true; });
+            z[id] = keys;
+            write("zblsPresets", z);
+            return { name: id, removed: removed };
+        }
+        var preset = read("preset_" + id, null);
+        if (!preset) throw new Error("That preset no longer exists.");
+        var sel = preset.modalSelections || {};
+        cases.forEach(function (c) {
+            var s = sel[c.set + "-" + c.subset];
+            if (s && s[c.caseName]) { s[c.caseName] = false; removed++; }
+        });
+        preset.modalSelections = sel;
+        write("preset_" + preset.id, preset);
+        return { name: preset.name, removed: removed };
     }
 
     // Add cases to a preset (id from list()), or to a new one when id is empty.
@@ -98,23 +130,46 @@
             '<select class="input preset-picker-list" aria-label="Preset"></select>' +
             '<input type="text" class="input preset-picker-name" maxlength="60" placeholder="New preset name" aria-label="New preset name">' +
             '<button type="button" class="btn btn-secondary btn-sm preset-picker-save">' + (opts.label || "Save") + "</button>" +
+            (opts.remove ? '<button type="button" class="btn btn-ghost btn-sm preset-picker-remove" hidden>Remove</button>' : "") +
             '<span class="preset-picker-status" role="status"></span>';
         var sel = container.querySelector(".preset-picker-list");
         var name = container.querySelector(".preset-picker-name");
         var btn = container.querySelector(".preset-picker-save");
+        var removeBtn = container.querySelector(".preset-picker-remove");
         var status = container.querySelector(".preset-picker-status");
 
+        // With opts.remove, presets that already hold the cases get a ✓
         function fill(selectId) {
-            var items = list(deck);
+            var items = list(deck, opts.remove ? getCases() : []);
             sel.innerHTML = '<option value="">New preset…</option>' + items.map(function (p) {
                 return '<option value="' + String(p.id).replace(/"/g, "&quot;") + '">' +
+                    (p.has ? "✓ " : "") +
                     String(p.name).replace(/[&<>]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]; }) +
                     " (" + p.count + ")</option>";
             }).join("");
             if (selectId != null) sel.value = selectId;
-            name.hidden = !!sel.value;
+            showFields();
         }
-        sel.addEventListener("change", function () { name.hidden = !!sel.value; if (!sel.value) name.focus(); });
+        // The name box is for a new preset; Remove is for an existing one
+        function showFields() {
+            name.hidden = !!sel.value;
+            if (removeBtn) removeBtn.hidden = !sel.value;
+        }
+        sel.addEventListener("change", function () { showFields(); if (!sel.value) name.focus(); });
+        if (removeBtn) removeBtn.addEventListener("click", function () {
+            var cases = getCases();
+            if (!cases.length || !sel.value) return;
+            try {
+                var r = remove(deck, sel.value, cases);
+                fill(sel.value);
+                status.textContent = r.removed
+                    ? "Removed " + (r.removed === 1 ? "it" : r.removed + " cases") + ' from "' + r.name + '".'
+                    : 'Not in "' + r.name + '".';
+                if (opts.onSaved) opts.onSaved(r);
+            } catch (e) {
+                status.textContent = e.message;
+            }
+        });
         name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); btn.click(); } e.stopPropagation(); });
         name.addEventListener("keyup", function (e) { e.stopPropagation(); });
         btn.addEventListener("click", function () {
@@ -136,5 +191,5 @@
         return { refresh: fill };
     }
 
-    window.PresetStore = { list: list, add: add, picker: picker, deckOf: deckOf };
+    window.PresetStore = { list: list, add: add, remove: remove, picker: picker, deckOf: deckOf };
 })(window);

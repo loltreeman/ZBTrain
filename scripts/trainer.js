@@ -930,8 +930,9 @@ function setupAddToPreset() {
         var c = currentlyDisplayedCase;
         if (!picker) {
             picker = PresetStore.picker(box, function () { return currentlyDisplayedCase ? [currentlyDisplayedCase] : []; },
-                { deck: PresetStore.deckOf(toTrain), label: "Add" });
-        } else picker.refresh();
+                { deck: PresetStore.deckOf(toTrain), label: "Add", remove: true });
+            box._picker = picker;
+        } else picker.refresh(box.querySelector("select").value);
         var sel = box.querySelector("select");
         if (sel) sel.focus();
     });
@@ -946,6 +947,8 @@ function updateAddToPreset() {
     if (box && !box.hidden) {
         var status = box.querySelector(".preset-picker-status");
         if (status) status.textContent = "";
+        // New case on the panel: update which presets hold it (✓)
+        if (box._picker && currentlyDisplayedCase) box._picker.refresh(box.querySelector("select").value);
     }
 }
 
@@ -3173,15 +3176,32 @@ function getLsllAnalysis() {
     return lsllAnalysis;
 }
 
+// ZBLS in another slot has no diagram: draw the position you solved from,
+// from that slot's side, like the case window does
+function lsllSlotPicture(c) {
+    if (!c || !c.slot || !displayedSetup || !window.CubeViews || !window.virtualCube) return "";
+    try {
+        var v = CubeViews.slotView(c.slot);
+        var canvas = document.createElement("canvas");
+        CubeViews.renderTo(canvas, v.view, virtualCube.makeCube(displayedSetup + (v.turn ? " " + v.turn : "")), 64);
+        return canvas.toDataURL("image/png");
+    } catch (e) {
+        return "";
+    }
+}
+
 function lsllStep(label, c, used, time, kind) {
     if (!c) {
         return '<section class="lsll-step"><div class="lsll-step-body">' +
             '<p class="lsll-step-label">' + label + "</p>" +
             '<p class="lsll-step-case">Not recognised</p></div></section>';
     }
+    var drawn = c.img ? "" : lsllSlotPicture(c);
     var img = c.img
         ? '<img class="lsll-step-img" src="' + encodeURI(c.img) + '" alt="' + escapeHtml(c.name) + '">'
-        : '<span class="lsll-step-img lsll-step-noimg" aria-hidden="true"></span>';
+        : drawn
+            ? '<img class="lsll-step-img" src="' + drawn + '" alt="' + escapeHtml(c.name) + '">'
+            : '<span class="lsll-step-img lsll-step-noimg" aria-hidden="true"></span>';
     var alg = "";
     if (used) {
         if (used.index >= 0) {

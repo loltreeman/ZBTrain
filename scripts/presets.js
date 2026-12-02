@@ -5,6 +5,7 @@ let deleteUndoStack = [];
 document.addEventListener('DOMContentLoaded', function () {
     setupPresetControls();
     migratePresets();
+    upgradeLegacyPresets();
     refreshPresetList();
     updateUndoButton();
 });
@@ -332,7 +333,8 @@ function exportPresets() {
 function importPresets() {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = '.csv';
+    // .json is what Export writes; .csv rows are "name,algSet,case|case|…"
+    fileInput.accept = '.json,.csv,application/json,text/csv';
     fileInput.style.display = 'none';
 
     fileInput.onchange = function (e) {
@@ -341,8 +343,15 @@ function importPresets() {
 
         const reader = new FileReader();
         reader.onload = function (e) {
-            const content = e.target.result;
-            processCSVImport(content);
+            const content = String(e.target.result || '');
+            const isJson = /\.json$/i.test(file.name) || /^\s*[\[{]/.test(content);
+            let count = 0;
+            try {
+                count = isJson ? processJSONImport(content) : processCSVImport(content);
+            } catch (err) {
+                console.error(err);
+            }
+            if (!count) alert("No presets found in that file.");
         };
         reader.readAsText(file);
     };
@@ -352,10 +361,41 @@ function importPresets() {
     document.body.removeChild(fileInput);
 }
 
+// Adds presets to the end of the list, each with a new id so an import never
+// overwrites an existing preset. Returns how many were added.
+function addImportedPresets(presets) {
+    const order = getPresetOrderIds();
+    let count = 0;
+    presets.forEach(p => {
+        if (!p || typeof p !== 'object') return;
+        const modal = p.modalSelections && typeof p.modalSelections === 'object'
+            ? p.modalSelections
+            : legacyToModalSelections(p.algSet, p.checked);
+        const newId = generateUUID();
+        const presetData = {
+            id: newId,
+            name: String(p.name || "Imported preset"),
+            modalSelections: modal,
+            activeOrientation: p.activeOrientation && typeof p.activeOrientation === 'object' ? p.activeOrientation : {}
+        };
+        localStorage.setItem('preset_' + newId, JSON.stringify(presetData));
+        order.push(newId);
+        count++;
+    });
+    localStorage.setItem('presetOrder', JSON.stringify(order));
+    refreshPresetList();
+    return count;
+}
+
+// The file Export writes: [{ id, name, modalSelections, activeOrientation }, …]
+function processJSONImport(jsonText) {
+    const data = JSON.parse(jsonText);
+    return addImportedPresets(Array.isArray(data) ? data : [data]);
+}
+
 function processCSVImport(csvText) {
     const lines = csvText.split(/\r\n|\n/);
-    let count = 0;
-    const order = getPresetOrderIds();
+    const presets = [];
 
     for (let i = 1; i < lines.length; i++) {
         const line = lines[i].trim();
@@ -363,23 +403,50 @@ function processCSVImport(csvText) {
 
         const parts = parseCSVLine(line);
         if (parts.length >= 3) {
-            const name = parts[0];
-            const algSet = parts[1];
-            const checkedStr = parts[2];
-            const checked = checkedStr ? checkedStr.split('|') : [];
-
-            const newId = generateUUID();
-            const presetData = { id: newId, name: name, algSet: algSet, checked: checked };
-
-            localStorage.setItem('preset_' + newId, JSON.stringify(presetData));
-            order.push(newId);
-            count++;
+            presets.push({
+                name: parts[0],
+                algSet: parts[1],
+                checked: parts[2] ? parts[2].split('|') : []
+            });
         }
     }
 
-    localStorage.setItem('presetOrder', JSON.stringify(order));
-    refreshPresetList();
-    // alert("Imported " + count + " presets.");
+    return addImportedPresets(presets);
+}
+
+// Old presets (and CSV rows) list cases as { algSet, checked: [...] } instead
+// of modalSelections. A case can be written "T-2GLL-CsA", or "2GLL-CsA" with
+// algSet "T". Cases that don't exist in zbllMap are skipped.
+function legacyToModalSelections(algSet, checked) {
+    const modal = {};
+    if (!Array.isArray(checked)) return modal;
+    checked.forEach(entry => {
+        const parts = String(entry).trim().split('-');
+        let set, subset, caseName;
+        if (parts.length >= 3) [set, subset, caseName] = parts;
+        else if (parts.length === 2 && algSet) [set, subset, caseName] = [String(algSet).trim(), parts[0], parts[1]];
+        else return;
+        const cases = zbllMap[set] && zbllMap[set][subset];
+        if (!cases || cases.indexOf(caseName) < 0) return;
+        const key = set + '-' + subset;
+        if (!modal[key]) modal[key] = {};
+        modal[key][caseName] = true;
+    });
+    return modal;
+}
+
+// Presets saved by an older import have { algSet, checked } and no
+// modalSelections, so they loaded nothing. Convert them in place.
+function upgradeLegacyPresets() {
+    getPresetOrderIds().forEach(id => {
+        const data = getPresetData(id);
+        if (!data || data.modalSelections) return;
+        data.modalSelections = legacyToModalSelections(data.algSet, data.checked);
+        data.activeOrientation = data.activeOrientation || {};
+        delete data.algSet;
+        delete data.checked;
+        localStorage.setItem('preset_' + id, JSON.stringify(data));
+    });
 }
 
 function parseCSVLine(text) {
