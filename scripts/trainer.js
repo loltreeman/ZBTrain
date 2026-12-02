@@ -930,8 +930,9 @@ function setupAddToPreset() {
         var c = currentlyDisplayedCase;
         if (!picker) {
             picker = PresetStore.picker(box, function () { return currentlyDisplayedCase ? [currentlyDisplayedCase] : []; },
-                { deck: PresetStore.deckOf(toTrain), label: "Add" });
-        } else picker.refresh();
+                { deck: PresetStore.deckOf(toTrain), label: "Add", remove: true });
+            box._picker = picker;
+        } else picker.refresh(box.querySelector("select").value);
         var sel = box.querySelector("select");
         if (sel) sel.focus();
     });
@@ -946,6 +947,8 @@ function updateAddToPreset() {
     if (box && !box.hidden) {
         var status = box.querySelector(".preset-picker-status");
         if (status) status.textContent = "";
+        // New case on the panel: update which presets hold it (✓)
+        if (box._picker && currentlyDisplayedCase) box._picker.refresh(box.querySelector("select").value);
     }
 }
 
